@@ -1,0 +1,37 @@
+variables:
+  PROJECT_NAME: poc
+  DOMAIN_NAME: metabase
+  STAGE_NAME: $CI_COMMIT_REF_SLUG
+  TARGET_REPO_NAME: "metabase-on-aws"
+
+
+include:
+  - project: 'erwan.simon/devops-platform-ci-templates'
+    ref: 'v2.0.3'
+    file:
+      - 'base.yml'
+      - 'terraform.yml'
+      - 'mirror_to_github.yml'
+
+stages:
+  - init
+  - format
+  - security
+  - deploy
+  - destroy
+  - mirror_to_github
+
+destroy-service:
+  stage: destroy
+  script:
+    - cd iac
+    - terraform init -backend-config="bucket=$TERRAFORM_BACKEND_BUCKET" -backend-config="dynamodb_table=$TERRAFORM_BACKEND_DYNAMODB"
+    - terraform workspace new $CI_COMMIT_BRANCH || terraform workspace select $CI_COMMIT_BRANCH
+    - terraform destroy -target aws_ecs_service.main -target aws_lb.main --auto-approve
+  when: manual
+  except:
+    refs:
+      - tags
+
+terraform_destroy:
+  extends: .terraform_destroy
